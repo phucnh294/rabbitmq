@@ -15,6 +15,7 @@ Small Node.js examples exploring core RabbitMQ messaging patterns with [amqplib]
 | [05.topic-exchange/](05.topic-exchange/) | Topic exchange routing by wildcard pattern match on routing key | `net-topic`, `not-net-topic` |
 | [06.header-exchange/](06.header-exchange/) | Headers exchange routing by message-header match instead of routing key | `male.queue` |
 | [07.rpc/](07.rpc/) | Request/reply (RPC) over RabbitMQ using `correlationId` + a reply-to queue | `rpc_queue`, client's exclusive reply queue |
+| [08.publisher confirm/](08.publisher%20confirm/) | Publisher confirms (broker receipt ack) plus a custom consumer-side reply | `publisher_confirm`, `publisher_confirm_ack` |
 
 ### 01.hello-rabbitmq
 
@@ -83,6 +84,23 @@ node 07.rpc/client/client.js 10
 - RabbitMQ 4.x deprecated non-durable, non-exclusive queues (`transient_nonexcl_queues`) — declaring `rpc_queue` with `{durable: false}` now gets rejected with a `541 INTERNAL-ERROR`. Both the client and server declare it `{durable: true}` instead.
 - `client/config.js` and `server/config.js` live one directory deeper (`07.rpc/client/`, `07.rpc/server/`) than every other folder's `config.js` — `path.resolve(__dirname, '../../.env')` is needed to reach the project-root `.env`, not `'../.env'` (which would silently resolve to a nonexistent `07.rpc/.env`, leaving credentials `undefined`).
 
+### 08.publisher confirm
+
+Publisher confirms are a **producer↔broker-only** handshake — the broker acks receipt of a message, independent of whether any consumer exists or has processed anything. This example builds that alongside a separate, custom consumer↔producer reply so the two can be compared side by side.
+
+- `publisher.js` opens a **confirm channel** (`connection.createConfirmChannel()`, not a plain channel), publishes one message to `publisher_confirm` with `{persistent: true}`, then `await channel.waitForConfirms()` — this resolves once the **broker** has durably stored the message. It then also listens on a second queue, `publisher_confirm_ack`, for the consumer's custom reply before closing.
+- `consumer.js` is an ordinary consumer with manual ack (`noAck: false` + `channel.ack(msg)`) on `publisher_confirm`. After acking, it separately publishes its own reply message — with a payload it defines (`status`, `originalMessage`, `processedAt`) — to `publisher_confirm_ack`.
+
+**The distinction this example exists to make, and the bugs hit building it:**
+- A publisher confirm (`basic.ack`/`basic.nack`) carries **no payload** — just a delivery tag. It cannot be "customized," and no consumer-side setting (`ack`, `noAck`, or even having a consumer running at all) affects when or whether it fires — confirmed by testing directly: commenting out the consumer entirely, or removing its `ack()` call, changed nothing about the publisher's confirm.
+- If you want the producer to learn something *from the consumer* (a result, a status, arbitrary data), that's not what confirms are for — it has to be a real reply message on its own queue, application-defined, same idea as `07.rpc` (there with `correlationId` + `EventEmitter` for concurrent in-flight requests; here, simpler, since only one request is in flight at a time).
+
+Run it with (the folder name has a space, so quote the path):
+```
+node "08.publisher confirm/consumer.js"
+node "08.publisher confirm/publisher.js" "custom message"
+```
+
 ## Setup
 
 1. Have a RabbitMQ server running locally (default: `amqp://localhost`, no vhost).
@@ -127,6 +145,10 @@ node 07.rpc/client/client.js 10
    ```
    node 07.rpc/server/server.js
    node 07.rpc/client/client.js 10
+   ```
+   ```
+   node "08.publisher confirm/consumer.js"
+   node "08.publisher confirm/publisher.js" "custom message"
    ```
 
 ## Architecture
@@ -202,5 +224,18 @@ flowchart LR
         Q10 --> Sv["server.js\n(computes fibonacci)"]
         Sv -->|"reply (correlationId)"| Q11(("client's reply queue"))
         Q11 --> Cl
+    end
+```
+
+```mermaid
+flowchart LR
+    subgraph publisher-confirm
+        Br{{"broker"}}
+        P7["publisher.js\n(confirm channel)"] -->|"publish, persistent:true"| Br
+        Br -->|"basic.ack (no payload)"| P7
+        Br --> Q12(("publisher_confirm"))
+        Q12 --> Cn["consumer.js\n(manual ack)"]
+        Cn -->|"custom reply: {status, originalMessage, processedAt}"| Q13(("publisher_confirm_ack"))
+        Q13 --> P7
     end
 ```

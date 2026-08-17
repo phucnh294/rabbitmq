@@ -4,7 +4,7 @@ const { RABBITMQ_USERNAME, RABBITMQ_PASSWORD } = process.env;
 //read config from config.js
 const config = require('./config');
 
-const consumer = async () => {
+async function consumer(){
     try {
         //1. Create a connection to RabbitMQ server
         const connection = await amp.connect(config.rabbitMQ.url);

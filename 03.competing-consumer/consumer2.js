@@ -2,7 +2,7 @@ const amqp = require('amqplib');
 
 const config = require('./config');
 
-const consumer2 = async()=>{
+async function consumer2(){
     try{
         //1. create connection
         const connection = await amqp.connect(config.rabbitMQ.url);

@@ -1,7 +1,7 @@
 const amqp= require('amqplib');
 const config = require('./config');
 
-const publisher = async (topic, message) => {
+async function publisher(topic, message) {
     try{
         //1. create connection
         const connection =await amqp.connect(config.rabbitMQ.url);
@@ -28,5 +28,4 @@ const publisher = async (topic, message) => {
 publisher(".NET", {message: "Message for .NET consumer"});
 publisher("Java", {message: "Message for Java consumer"});
 publisher("Java .NET", {message: "Message for all .net and Java consumer"});
-
 

@@ -1,7 +1,7 @@
 const amqp= require('amqplib');
 const config= require('./config');
 
-const producer = async (topic, msg) => {
+async function producer(topic, msg) {
     try{
 
         //1. create connection

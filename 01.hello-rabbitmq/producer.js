@@ -10,7 +10,7 @@ const producer =async ({msg})=>{
         //2. Create a channel
         const channel = await connection.createChannel();
         //3. Define the queue name
-         const queue = config.rabbitMQ.queue.channel;
+         const queue = config.rabbitMQ.queue.name;
         //4. Assert the queue
         await channel.assertQueue(queue, {durable:true});
         //5. Send the message to the queue        

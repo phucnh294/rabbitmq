@@ -9,7 +9,7 @@ module.exports = {
         url: `amqp://${process.env.RABBITMQ_USERNAME}:${process.env.RABBITMQ_PASSWORD}@localhost`,
         //define queue channel name
         queue:{
-            channel:"hello",
+            name:"hello",
         },
     },
 };

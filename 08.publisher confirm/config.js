@@ -8,6 +8,7 @@ module.exports={
         url:`amqp://${process.env.RABBITMQ_USERNAME}:${process.env.RABBITMQ_PASSWORD}@localhost`,
         queue:{
             name:"publisher_confirm",
+            name_ack:"publisher_confirm_ack",
         }
     }
 }

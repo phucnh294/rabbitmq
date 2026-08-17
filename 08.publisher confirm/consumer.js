@@ -20,6 +20,19 @@ async function consumer_confimration(){
             if(msg){
                 console.log(`Recieved message : ${(msg.content.toString())}`);
                 channel.ack(msg);
+
+                //customize the ack message for publisher
+                const ack_channel = config.rabbitMQ.queue.name_ack;
+                channel.sendToQueue(
+                    //new channel to send ack confirm
+                    ack_channel,
+                    Buffer.from(JSON.stringify({
+                        status:"processed",
+                        originalMessage: msg,
+                        processedAt: new Date().toISOString()
+                    }))
+                    
+                )
             }
         }, {noAck:false})
 
